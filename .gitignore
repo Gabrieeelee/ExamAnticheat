@@ -5,3 +5,7 @@
 /.vs
 /ExamAnticheat/Agent/.vs
 /ExamAnticheat/Agent/out/build/x64-debug
+ExamAnticheat/Server/.venv
+ExamAnticheat/Server/__pycache__
+ExamAnticheat/Server/prova.py
+ExamAnticheat/Server/testing
