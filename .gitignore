@@ -1,1 +1,7 @@
-ExamAnticheat/Server/.venv
+﻿################################################################################
+# Il file gitignore è stato creato automaticamente da Microsoft(R) Visual Studio.
+################################################################################
+
+/.vs
+/ExamAnticheat/Agent/.vs
+/ExamAnticheat/Agent/out/build/x64-debug
