@@ -1,44 +1,28 @@
 import asyncio, json
+from ExamAnticheat.Server.session_manager import SessionManager
 from pydantic import ValidationError
 from messages import BaseMessage, HelloPayload, EventPayload, HeartbeatMessage
+from client_manager import ClientManager
+from datetime import datetime, timedelta, timezone
+from protocol import read_data, send_data, TIMEOUT, MAX_MESSAGE_SIZE
 
-
-MAX_MESSAGE_SIZE = 1024 * 1024  # 1 MB
-
-
-
-
-async def read_data(reader):
-    # Leggi la lunghezza del messaggio (4 byte)
-    length_bytes = await reader.readexactly(4)
-    length = int.from_bytes(length_bytes, byteorder='big')
-    if length > MAX_MESSAGE_SIZE or length <= 0:
-        raise ValueError(f"Lunghezza non valida: {length} byte")
-    # Leggi il messaggio completo e trasformalo in un dizionario
-    message_bytes = await reader.readexactly(length)
-    message = message_bytes.decode('utf-8')
-    return json.loads(message)
-
-
-async def send_data(writer, message):
-    # Converti il dizionario in byte
-    message_bytes = json.dumps(message).encode('utf-8')
-    length = len(message_bytes)
-    writer.write(length.to_bytes(4, byteorder='big') + message_bytes)
-    await writer.drain()
-
-
-async def gestisci_pc(reader, writer):
+client_manager = ClientManager() 
+session_manager = SessionManager(client_manager) 
+async def manage_users_agent(reader, writer):
     print("Connessione stabilita con il PC.")
+    client_id = None  
     try:
         while True: 
             try:
-                message = await read_data(reader)
+                message =await asyncio.wait_for(read_data(reader), timeout=TIMEOUT)  
                 data = BaseMessage.model_validate(message)  
+                if len(json.dumps(message).encode('utf-8')) > MAX_MESSAGE_SIZE or len(json.dumps(message).encode('utf-8')) <= 0:
+                    raise ValueError(f"Messaggio troppo grande: {len(json.dumps(message).encode('utf-8'))} byte")
 
                 if data.message_type == "HELLO":
                     hello_data = HelloPayload.model_validate(data.payload)
                     print(f"HELLO ricevuto dal client {hello_data.client_id}")
+
                     response = {
                         "version": 1,
                         "message_type": "WELCOME",
@@ -47,6 +31,8 @@ async def gestisci_pc(reader, writer):
                             "active_session_id": None
                         }
                     }
+                    client_id = hello_data.client_id
+                    client_manager.add(hello_data.client_id, writer)
                     await send_data(writer, response)
 
                 elif data.message_type == "EVENT":
@@ -63,11 +49,11 @@ async def gestisci_pc(reader, writer):
                     }
                     await send_data(writer, response)
 
-                elif data.message_type == "HEARTBEAT":
-                    heartbeat_data = HeartbeatMessage.model_validate(data.payload)
-                    print(f"Heartbeat ricevuto: {heartbeat_data}")
-                    # TODO: segnare l'ora dell'ultimo heartbeat di questo PC
-
+                elif data.message_type == "STOP_SESSION":
+                    print(f"STOP_SESSION ricevuto: {data.payload}")
+                    session_id = data.payload.get("session_id")
+                    if session_id:
+                        session_manager.stop_session(session_id)
                 else:
                     print(f"Messaggio non ancora gestito: {data.message_type}")
 
@@ -79,12 +65,16 @@ async def gestisci_pc(reader, writer):
                     "payload": {"reason": str(ve)}
                 }
                 await send_data(writer, response)
-
+            
+    except asyncio.TimeoutError:
+                    print(f"Timeout: il PC {client_id if client_id else 'sconosciuto'} non ha inviato messaggi per troppo tempo.")
     except ValueError as ve:
         print(f"Chiudo la connessione: {ve}")
     except (asyncio.IncompleteReadError, ConnectionError):
-        print("Il PC si è scollegato.")
+         print(f"Connessione chiusa dal PC: {client_id if client_id else 'sconosciuto'}")
     finally:
+        if client_id:
+            client_manager.disconnect(client_id, writer)
         writer.close()  
         try:
             await writer.wait_closed()
@@ -93,9 +83,14 @@ async def gestisci_pc(reader, writer):
 
 
 async def main():
-    server = await asyncio.start_server(gestisci_pc, "localhost", 9000)
+    server = await asyncio.start_server(manage_users_agent, "localhost", 9000)
     print("Server in ascolto sulla porta 9000...")
     async with server:
+        session_manager.create("APL-01", {"code.exe", "notepad.exe"}, {"discord.exe"})
+        print("Hai 10 secondi per collegare i PC...")
+        await asyncio.sleep(10)
+        await session_manager.start("APL-01", datetime.now(timezone.utc) + timedelta(hours=2))
+        print("Prova iniziata")
         await server.serve_forever()
 
 

@@ -5,7 +5,7 @@ from pydantic import BaseModel, AwareDatetime
 class BaseMessage(BaseModel):
     version: Literal[1]
     message_type: Literal["HELLO", "WELCOME", "START_SESSION", "STOP_SESSION", "SNAPSHOT", "EVENT", "HEARTBEAT", "WARNING", "ACK", "ERROR"]
-    payload: dict[str, Any] # Può contenere qualsiasi tipo di dati
+    payload: dict[str, Any] 
 
 class HelloPayload(BaseModel):
     client_id: str
@@ -16,12 +16,12 @@ class EventPayload(BaseModel):
     event_id: str
     timestamp: AwareDatetime
     type: Literal["WINDOW_CHANGED"]
-    data: dict[str, Any] # Può contenere qualsiasi tipo di dati
+    data: dict[str, Any] 
 
 
 class HeartbeatMessage(BaseModel):
     client_id: str
-    status: str
+    status: str # TODO dobbiamo poi configurare quali valori può assumere lo status, per ora lo lasciamo libero
 
 if __name__ == "__main__":
     print(EventPayload.model_validate({
