@@ -13,7 +13,7 @@ class HelloPayload(BaseModel):
 class EventPayload(BaseModel):
     session_id: str
     client_id: str
-    event_id: str
+    event_id: str 
     timestamp: AwareDatetime
     type: Literal["WINDOW_CHANGED"]
     data: dict[str, Any] 
@@ -22,6 +22,15 @@ class EventPayload(BaseModel):
 class HeartbeatMessage(BaseModel):
     client_id: str
     status: str # TODO dobbiamo poi configurare quali valori può assumere lo status, per ora lo lasciamo libero
+
+
+class SnapshotPayload(BaseModel):
+    session_id: str
+    client_id: str
+    timestamp: AwareDatetime
+    active_application: str
+    processes: list[dict[str, Any]]  
+
 
 if __name__ == "__main__":
     print(EventPayload.model_validate({

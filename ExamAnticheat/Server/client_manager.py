@@ -40,6 +40,11 @@ class ClientManager:
         if client:
             client.last_heartbeat = datetime.now()
 
+    def update_snapshot(self, client_id, app, proccess):
+        client = self.clients.get(client_id)
+        if client:
+            client.app = app
+            client.processes = proccess
 
 if __name__ == "__main__":
     manager = ClientManager()

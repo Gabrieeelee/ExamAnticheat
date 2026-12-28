@@ -1,9 +1,9 @@
 import asyncio, json
-from ExamAnticheat.Server.session_manager import SessionManager
 from pydantic import ValidationError
-from messages import BaseMessage, HelloPayload, EventPayload, HeartbeatMessage
+from messages import BaseMessage, HelloPayload, EventPayload, HeartbeatMessage, SnapshotPayload
 from client_manager import ClientManager
 from datetime import datetime, timedelta, timezone
+from session_manager import SessionManager
 from protocol import read_data, send_data, TIMEOUT, MAX_MESSAGE_SIZE
 
 client_manager = ClientManager() 
@@ -16,8 +16,6 @@ async def manage_users_agent(reader, writer):
             try:
                 message =await asyncio.wait_for(read_data(reader), timeout=TIMEOUT)  
                 data = BaseMessage.model_validate(message)  
-                if len(json.dumps(message).encode('utf-8')) > MAX_MESSAGE_SIZE or len(json.dumps(message).encode('utf-8')) <= 0:
-                    raise ValueError(f"Messaggio troppo grande: {len(json.dumps(message).encode('utf-8'))} byte")
 
                 if data.message_type == "HELLO":
                     hello_data = HelloPayload.model_validate(data.payload)
@@ -28,11 +26,12 @@ async def manage_users_agent(reader, writer):
                         "message_type": "WELCOME",
                         "payload": {
                             "client_id": hello_data.client_id,
-                            "active_session_id": None
+                            "active_session_id": session_manager.get_active().session_id if session_manager.get_active() else None
                         }
                     }
                     client_id = hello_data.client_id
                     client_manager.add(hello_data.client_id, writer)
+                    
                     await send_data(writer, response)
 
                 elif data.message_type == "EVENT":
@@ -47,13 +46,20 @@ async def manage_users_agent(reader, writer):
                             "ref_id": event_data.event_id
                         }
                     }
+                    if event_data.type=="WINDOW_CHANGED":
+                         client_manager.change_app(client_id, event_data.data["application"])
+                         
                     await send_data(writer, response)
 
-                elif data.message_type == "STOP_SESSION":
-                    print(f"STOP_SESSION ricevuto: {data.payload}")
-                    session_id = data.payload.get("session_id")
-                    if session_id:
-                        session_manager.stop_session(session_id)
+                elif data.message_type == "HEARTBEAT":
+                    heartbeat_data = HeartbeatMessage.model_validate(data.payload)
+                    print(f"Heartbeat ricevuto dal client {heartbeat_data.client_id} con status {heartbeat_data.status}")
+    
+
+                elif data.message_type == "SNAPSHOT":
+                    snapshot_data = SnapshotPayload.model_validate(data.payload)
+                    print(f"Snapshot ricevuto: {snapshot_data}")
+                    client_manager.update_snapshot(client_id, snapshot_data.active_application, snapshot_data.processes)
                 else:
                     print(f"Messaggio non ancora gestito: {data.message_type}")
 
@@ -91,6 +97,11 @@ async def main():
         await asyncio.sleep(10)
         await session_manager.start("APL-01", datetime.now(timezone.utc) + timedelta(hours=2))
         print("Prova iniziata")
+        await asyncio.sleep(5)
+        await session_manager.stop("APL-01")
+        print("Prova finita")
+        for client in client_manager.clients.values():
+            print("SCHEDA", client.client_id, "| app:", client.app, "| processi:", client.processes)
         await server.serve_forever()
 
 
