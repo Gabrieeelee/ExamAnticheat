@@ -10,6 +10,7 @@ class ClientState:
     writer: asyncio.StreamWriter | None = None
     processes: dict[int, dict] = field(default_factory=dict)
     alerts: list[dict] = field(default_factory=list)
+    events: list[dict] = field(default_factory=list)
 
 class ClientManager:
     def __init__(self):
