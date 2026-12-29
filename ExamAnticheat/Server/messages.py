@@ -15,7 +15,7 @@ class EventPayload(BaseModel):
     client_id: str
     event_id: str 
     timestamp: AwareDatetime
-    type: Literal["WINDOW_CHANGED"]
+    type: Literal["WINDOW_CHANGED", "PROCESS_STARTED", "PROCESS_STOPPED", "SHORTCUT_PRESSED"]
     data: dict[str, Any] 
 
 

@@ -2,12 +2,15 @@ import asyncio, json
 from pydantic import ValidationError
 from messages import BaseMessage, HelloPayload, EventPayload, HeartbeatMessage, SnapshotPayload
 from client_manager import ClientManager
+from scoring import calculate_score
 from datetime import datetime, timedelta, timezone
 from session_manager import SessionManager
 from protocol import read_data, send_data, TIMEOUT, MAX_MESSAGE_SIZE
+from event_processor import EventProcessor
 
 client_manager = ClientManager() 
-session_manager = SessionManager(client_manager) 
+session_manager = SessionManager(client_manager)
+event_processor = EventProcessor(client_manager=client_manager, session_manager=session_manager)
 async def manage_users_agent(reader, writer):
     print("Connessione stabilita con il PC.")
     client_id = None  
@@ -46,9 +49,10 @@ async def manage_users_agent(reader, writer):
                             "ref_id": event_data.event_id
                         }
                     }
+
                     if event_data.type=="WINDOW_CHANGED":
                          client_manager.change_app(client_id, event_data.data["application"])
-                         
+                    event_processor.process(client_id=client_id, event=event_data)
                     await send_data(writer, response)
 
                 elif data.message_type == "HEARTBEAT":
@@ -101,7 +105,8 @@ async def main():
         await session_manager.stop("APL-01")
         print("Prova finita")
         for client in client_manager.clients.values():
-            print("SCHEDA", client.client_id, "| app:", client.app, "| processi:", client.processes)
+            score = calculate_score(client.alerts, datetime.now(timezone.utc))      # ← nuova
+            print("SCHEDA", client.client_id, "| app:", client.app, "| alert:", len(client.alerts), "| rischio:", round(score, 1))      # ← cambiata
         await server.serve_forever()
 
 
