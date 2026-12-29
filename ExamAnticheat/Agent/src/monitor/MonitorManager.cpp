@@ -1,7 +1,6 @@
-#pragma once
 #include<monitor/MonitorManager.hpp>
 #include<utility>
-#include<exception>
+#include<stdexcept>
 
 MonitorManager::MonitorManager() = default;
 
@@ -10,8 +9,8 @@ MonitorManager::~MonitorManager() {
 }
 
 void MonitorManager::add_monitor(std::unique_ptr<Monitor> monitor) {
-	if (monitor == nullptr) {
-		return;
+	if (!monitor) {
+		throw std::invalid_argument("Monitor cannot be null");
 	}
 	monitors_.push_back(std::move(monitor));
 }

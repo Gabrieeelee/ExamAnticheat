@@ -79,7 +79,6 @@ void testConcurrent() {
     producer.join();
     consumer.join();
 
-    // Ora entrambi i thread hanno terminato e possiamo leggere i risultati.
     assert(tuttiInseriti);
     assert((ricevuti==std::vector<int>{1, 2, 3, 4, 5}));
     assert(queue.size() == 0);
