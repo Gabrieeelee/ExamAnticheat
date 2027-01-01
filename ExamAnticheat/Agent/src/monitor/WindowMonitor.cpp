@@ -4,24 +4,9 @@
 #include <utility>
 #include <vector>
 #include <windows.h>
+#include<utils/StringUtils.hpp>
 
 
-namespace {
-	std::string wstring_to_utf8(const std::wstring& wstr) {
-
-		if (wstr.empty()) 
-			return std::string();
-
-		int size_needed = WideCharToMultiByte(CP_UTF8, 0, wstr.data(), static_cast<int>(wstr.size()), nullptr, 0, nullptr, nullptr);
-
-		if (size_needed <= 0)
-			return {};
-
-		std::string utf8(static_cast<size_t>(size_needed), '\0');
-		WideCharToMultiByte(CP_UTF8, 0, wstr.data(), static_cast<int>(wstr.size()), utf8.data(), size_needed, nullptr, nullptr);
-		return utf8;
-	} 
-}
 
 WindowMonitor::WindowMonitor(EventQueue<Event>& queue, AppProvider app_provider, std::chrono::milliseconds interval)
 	: event_queue(queue), app_provider_(std::move(app_provider)), PeriodicMonitor(interval)  {}
@@ -111,7 +96,7 @@ std::optional<std::string> WindowMonitor::query_foreground_app() {
 	buffer.resize(size);
 
 	std::wstring filename = std::filesystem::path(buffer).filename().wstring();
-	std::string utf8_filename = wstring_to_utf8(filename);
+	std::string utf8_filename = utils::wstring_to_utf8(filename);
 	if (utf8_filename.empty()) {
 		return std::nullopt;
 	}
